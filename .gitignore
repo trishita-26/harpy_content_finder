@@ -2,3 +2,6 @@
 venv/
 __pycache__/
 *.pyc
+website_page.json
+youtube_items.json
+youtube_transcripts.json
