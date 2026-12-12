@@ -9,6 +9,10 @@ load_dotenv()
 SIGNING_SECRET = os.environ["SLACK_SIGNING_SECRET"]
 app = FastAPI()
 
+@app.on_event("startup")
+def warm():
+    search("warmup")
+
 def verified(body: bytes, ts: str, sig: str) -> bool:
     if not ts or not sig or abs(time.time() - int(ts)) > 300:
         return False

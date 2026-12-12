@@ -5,7 +5,7 @@ from supabase import create_client
 
 load_dotenv()
 db = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
-_model = TextEmbedding("BAAI/bge-small-en-v1.5")  # 384 dims, runs locally
+_model = TextEmbedding("BAAI/bge-small-en-v1.5", threads=1)
 
 def embed(texts, task="document"):
     """task='document' for indexing, 'query' for search terms."""

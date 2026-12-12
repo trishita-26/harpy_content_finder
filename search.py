@@ -7,8 +7,10 @@ load_dotenv()
 MIN_RERANK = float(os.getenv("MIN_RERANK", "0"))   # relevance cutoff, we'll tune this
 _reranker = TextCrossEncoder("Xenova/ms-marco-MiniLM-L-6-v2")
 
+_reranker = TextCrossEncoder("Xenova/ms-marco-MiniLM-L-6-v2", threads=1)
+
 def rerank(query, docs):
-    return list(_reranker.rerank(query, docs))
+    return list(_reranker.rerank(query, docs, batch_size=4))
 
 def best_sentence(term, passage):
     sents = [s for s in re.split(r"(?<=[.!?])\s+", passage) if len(s.split()) >= 6]
@@ -23,7 +25,7 @@ def search(term, limit=5):
                                     "match_count": 40}).execute().data
     for r in rows:
         r["pre"] = r["similarity"] + 0.25 * min(r["keyword_rank"] * 2, 1)
-    rows = sorted(rows, key=lambda r: r["pre"], reverse=True)[:30]
+    rows = sorted(rows, key=lambda r: r["pre"], reverse=True)[:20]
     if not rows:
         return []
 
