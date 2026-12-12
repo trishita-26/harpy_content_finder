@@ -2,7 +2,12 @@
 venv/
 __pycache__/
 *.pyc
-website_page.json
+website_pages.json
 youtube_items.json
 youtube_transcripts.json
 .fastembed_cache/
+debug.py
+check_yt.py
+test_ig.py
+Dockerfile
+.dockerignore

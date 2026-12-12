@@ -4,21 +4,24 @@ from dotenv import load_dotenv
 from youtube_transcript_api import YouTubeTranscriptApi
 from youtube_transcript_api._errors import IpBlocked, RequestBlocked
 
-CACHE = "youtube_transcripts.json"
-
 load_dotenv()
 KEY = os.environ["YOUTUBE_API_KEY"]
 HANDLE = os.environ["YOUTUBE_CHANNEL_HANDLE"]
 API = "https://www.googleapis.com/youtube/v3"
+CACHE = "youtube_transcripts.json"
+SKIP = os.getenv("SKIP_TRANSCRIPTS") == "1"
+
 
 def yt(endpoint, **params):
     r = requests.get(f"{API}/{endpoint}", params={**params, "key": KEY}, timeout=20)
     r.raise_for_status()
     return r.json()
 
+
 def uploads_playlist():
     ch = yt("channels", part="contentDetails", forHandle=HANDLE)["items"][0]
     return ch["contentDetails"]["relatedPlaylists"]["uploads"]
+
 
 def all_video_ids(playlist):
     ids, token = [], None
@@ -30,10 +33,12 @@ def all_video_ids(playlist):
         if not token:
             return ids
 
+
 def duration_seconds(iso):
     m = re.fullmatch(r"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", iso)
     h, mi, s = (int(x or 0) for x in m.groups())
     return h * 3600 + mi * 60 + s
+
 
 def get_transcript(video_id):
     """[(text, start_seconds)] in English, or None. Raises if YouTube blocks us."""
@@ -53,6 +58,7 @@ def get_transcript(video_id):
         print(f"  no transcript for {video_id}: {type(e).__name__}")
         return None
 
+
 def run():
     cache = json.load(open(CACHE, encoding="utf-8")) if os.path.exists(CACHE) else {}
     ids = all_video_ids(uploads_playlist())
@@ -68,8 +74,8 @@ def run():
             vid = v["id"]
             if vid in cache:
                 transcript = cache[vid]
-            elif blocked:
-                transcript = None          # don't cache; retry next run
+            elif SKIP or blocked:
+                transcript = None              # not cached, so a later run retries it
             else:
                 try:
                     transcript = get_transcript(vid)
@@ -91,9 +97,29 @@ def run():
             })
     return items
 
+
+def passages(item):
+    """Title + description first, then the transcript in ~100-word timed passages."""
+    out = [(f"{item['title']}. {item['description'][:1500]}".strip(), None)]
+    cur, start, words = [], 0, 0
+    for text, sec in (item["transcript"] or []):
+        if not cur:
+            start = sec
+        cur.append(text)
+        words += len(text.split())
+        if words >= 100:
+            out.append((" ".join(cur), start))
+            cur, words = [], 0
+    if cur:
+        out.append((" ".join(cur), start))
+    return out
+
+
 if __name__ == "__main__":
+    from indexers.store import upsert_item, prune
     items = run()
-    with open("youtube_items.json", "w", encoding="utf-8") as f:
-        json.dump(items, f, ensure_ascii=False, indent=2)
-    with_t = sum(i["has_transcript"] for i in items)
-    print(f"Done: {len(items)} public videos, {with_t} with transcripts")
+    stats = {"indexed": 0, "unchanged": 0}
+    for it in items:
+        stats[upsert_item(it, passages(it))] += 1
+    prune("YouTube", [i["source_id"] for i in items])
+    print("Done:", stats, "| with transcripts:", sum(i["has_transcript"] for i in items))
