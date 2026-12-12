@@ -5,3 +5,4 @@ __pycache__/
 website_page.json
 youtube_items.json
 youtube_transcripts.json
+.fastembed_cache/
