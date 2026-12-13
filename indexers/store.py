@@ -36,8 +36,9 @@ def upsert_item(item, chunks):
         db.table("items").update({"last_seen": "now()"}).eq("id", row["id"]).execute()
         return "unchanged"
     # this run couldn't get a transcript but we already stored one: keep it
-    if existing and existing[0]["has_transcript"] and item["has_transcript"] is False:
-        db.table("items").update({"last_seen": "now()"}).eq("id", row["id"]).execute()
+    if existing and existing[0]["content_hash"] == h:
+        db.table("items").update({**{k: row[k] for k in ("format", "title", "url", "published_at")},
+                                  "last_seen": "now()"}).eq("id", row["id"]).execute()
         return "unchanged"
 
     vectors = embed([f"{item['title']}\n{c}" for c, _ in chunks])
@@ -59,3 +60,21 @@ def prune(channel, seen_ids):
     for gid in gone:
         db.table("items").delete().eq("id", gid).execute()
     print(f"  pruned {len(gone)} removed {channel} items")
+
+import time as _time
+
+def _retry(fn):
+    def wrapper(*args, **kwargs):
+        for attempt in range(5):
+            try:
+                return fn(*args, **kwargs)
+            except Exception as e:
+                if attempt == 4:
+                    raise
+                wait = 2 ** attempt
+                print(f"  db error ({type(e).__name__}), retrying in {wait}s")
+                _time.sleep(wait)
+    return wrapper
+
+upsert_item = _retry(upsert_item)
+prune = _retry(prune)

@@ -61,10 +61,17 @@ def scrape(item):
         soup = BeautifulSoup(r.text, "lxml")
         title_tag = soup.find("meta", property="og:title") or soup.find("h1")
         title = title_tag.get("content") if title_tag and title_tag.name == "meta" else (title_tag.get_text(strip=True) if title_tag else url)
-        for tag in soup(["script", "style", "nav", "header", "footer", "form", "noscript"]):
-            tag.decompose()
-        body = soup.find("article") or soup.find("main") or soup.body
-        text = re.sub(r"\s+", " ", body.get_text(" ", strip=True)) if body else ""
+        def extract(drop):
+            s = BeautifulSoup(r.text, "lxml")
+            for tag in s(drop):
+                tag.decompose()
+            cands = [s.find("article"), s.find("main"), s.body]
+            return max((re.sub(r"\s+", " ", c.get_text(" ", strip=True)) for c in cands if c),
+                       key=len, default="")
+
+        text = extract(["script", "style", "nav", "header", "footer", "form", "noscript"])
+        if len(text) < 300:          # content was probably inside <header>/<form>: keep them
+            text = extract(["script", "style", "noscript"])
         for marker in ("Ready to Scale", "Harpy Intel, in your inbox."):
             text = text.split(marker)[0]
         text = text.replace("Book Free Consultation", "").strip()

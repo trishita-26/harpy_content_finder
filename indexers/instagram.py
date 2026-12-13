@@ -2,6 +2,7 @@ import os, json, tempfile
 import requests
 from dotenv import load_dotenv
 from indexers.store import db
+import re
 
 load_dotenv()
 GRAPH = "https://graph.facebook.com/v27.0"
@@ -62,7 +63,10 @@ def run():
                     print(f"  transcript failed for {m['id']}: {e}")
             transcript = cache.get(m["id"]) or None
 
-        text = "\n".join(t for t in (caption, transcript) if t)
+        clean = re.sub(r"#\w+", "", caption).strip()      # hashtags aren't content
+        if clean and clean[-1] not in ".!?":
+            clean += "."
+        text = " ".join(t for t in (clean, transcript) if t)
         if not text:
             continue
         first_line = caption.split("\n")[0].strip() if caption else ""

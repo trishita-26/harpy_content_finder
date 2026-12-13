@@ -11,3 +11,15 @@ check_yt.py
 test_ig.py
 Dockerfile
 .dockerignore
+make_token.py
+instagram_transcripts.json
+linkedin_transcripts.json
+test_results.csv
+index.csv
+run_tests.py
+export_index.py
+make_sheet.py
+*.xlsx
+check_cases.py
+check_site.py
+check_case_html.py
